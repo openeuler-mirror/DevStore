@@ -1,59 +1,55 @@
 ---
-name: install-unsloth
-description: 在 openEuler 上安装 unsloth 的确定性流程（项目类型 python）。包含经过实测验证的安装方式、环境前置检查与针对 openEuler 的兼容性修复记录。当用户要求安装/部署 unsloth 时使用。
+name: "install-unsloth"
+description: "在 openEuler 24.03 上安装 Unsloth（pip，unsloth）。当用户要求安装/部署 unsloth 高效微调库时使用。"
 ---
 
-## 适用环境
+# 安装 Unsloth
 
-- **操作系统**：openEuler-24.03-LTS-SP5
-- **架构**：x86_64 / aarch64（纯 Python，架构无关）
-- **Python**：3.11.13
-- **项目类型**：python
-- **项目语言**：Python
-- **仓库**：unslothai/unsloth（https://github.com/unslothai/unsloth）
+## 适用环境
+- 操作系统：openEuler 24.03 (LTS-SP5) / x86_64
+- 语言/运行时：Python 3.11.6，uv 0.13.6，torch 2.14.1+cu130，unsloth / unsloth-zoo 2026.11.4，xformers 0.0.36
+- 上游仓库：https://github.com/unslothai/unsloth（commit 45ba586）
+- 硬件说明：本机无 GPU，unsloth 自动降级为 CPU 训练模式（"no GPU found, training on CPU"），可完成文本 LoRA/SFT 但速度慢
 
 ## 前置检查
-
 ```bash
-# 检查所需工具（缺失时按下方前置依赖安装）
-python3 --version && command -v pip3
-# 若提示 command not found，使用 sudo dnf install -y <工具包> 补齐
-```
-
-## 镜像源前提（必需）
-
-> 本 Skill 在验证环境中官方源（PyPI `pypi.org` / npm `registry.npmjs.org`）不可达，
-> 安装流程依赖国内镜像源。**执行下方安装方式前必须先完成镜像源配置**（下方安装方式命令块已包含，也可直接执行本节命令）：
-
-```bash
-# 配置 PyPI 镜像源（官方 pypi.org 不可达时的必需前提）
-export UV_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
+python3 --version     # 需要 3.10+
+uv --version
+nvidia-smi            # 可选，GPU 加速训练
 ```
 
 ## 安装方式（已验证）
-### uv 安装
-
 ```bash
-# 配置 PyPI 镜像源（官方 pypi.org 不可达时的必需前提）
-export UV_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
-
-# 前置依赖（如已安装可跳过）
-sudo dnf install -y python3-devel gcc
-
-# 使用 uv 安装
-uv pip install --system unsloth
+python3 -m venv ~/.venvs/unsloth && source ~/.venvs/unsloth/bin/activate
+pip install unsloth
+# 指定 CUDA 版本示例: pip install unsloth  （PyPI 默认轮子已带 xformers/triton）
 ```
+> 验证时使用隔离前缀命令，避免污染系统：
+> ```bash
+> COMPAT_STAGE=$(mktemp -d "$WORK/stage-unsloth-XXXX")
+> uv venv "$COMPAT_STAGE/venv"
+> uv pip install --python "$COMPAT_STAGE/venv/bin/python" unsloth
+> ```
+> 安装体积约 6.0GB。
 
-## 兼容性修复记录（openEuler 专用）
-
-以下是在 openEuler 上验证安装时实际遇到的失败及修复方法。Agent 执行上述安装方式时，若遇到相同报错，直接按对应修复命令处理，无需重新试错。
-
-无（本次验证未触发修复）
+## 兼容性修复记录
+| 报错特征 | 修复命令 | 说明 |
+|----------|----------|------|
+| `git clone https://github.com/unslothai/unsloth.git` → `Failed to connect to github.com port 443` | `git clone --depth 1 https://gh-proxy.com/https://github.com/unslothai/unsloth.git "$CLONE"` | GitHub 直连不可达，改用 gh-proxy 镜像前缀（安装走 aliyun PyPI 正常） |
 
 ## 验证安装
-
 ```bash
-python3 -c "import unsloth; print(unsloth.__version__)"
+cd /tmp
+"$COMPAT_STAGE/venv/bin/python" -c "import unsloth, importlib.metadata as m; print(m.version('unsloth'), m.version('unsloth-zoo')); from unsloth import FastLanguageModel; print('OK')"
+```
+实测输出：`unsloth 2026.11.4 unsloth_zoo 2026.11.4 torch 2.14.1+cu130`、`Unsloth ... no GPU found, training on CPU`、`FastLanguageModel OK`。
+
+## 卸载方式
+```bash
+pip uninstall -y unsloth unsloth-zoo xformers    # 生产环境
+rm -rf "$COMPAT_STAGE"                           # 隔离验证产物
 ```
 
-> 本 Skill 由 compat-verify 自动生成（2026-11-04 16:06:16），基于 openEuler 实测结果固化，供后续 Agent 安装时复用。
+## 来源
+- 仓库：https://github.com/unslothai/unsloth（commit 45ba586，v2026.11.4）
+- 验证环境：openEuler 24.03 (LTS-SP5) / x86_64 / Python 3.11.6，2026-11-16

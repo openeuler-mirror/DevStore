@@ -1,59 +1,44 @@
 ---
-name: install-onnx
-description: 在 openEuler 上安装 onnx 的确定性流程（项目类型 python）。包含经过实测验证的安装方式、环境前置检查与针对 openEuler 的兼容性修复记录。当用户要求安装/部署 onnx 时使用。
+name: "install-onnx"
+description: "在 openEuler 上安装 ONNX（pip/uv）。当用户要求安装/部署 ONNX 时使用。"
 ---
 
-## 适用环境
+# 安装 onnx
 
-- **操作系统**：openEuler-24.03-LTS-SP5
-- **架构**：x86_64
-- **Python**：3.11.13
-- **项目类型**：python
-- **项目语言**：Python
-- **仓库**：onnx/onnx（https://github.com/onnx/onnx）
+## 适用环境
+- 操作系统：openEuler 24.03 (LTS) / x86_64
+- 语言/运行时：Python 3.11.6
+- 上游仓库：https://github.com/onnx/onnx（commit d3cdeec）
 
 ## 前置检查
-
 ```bash
-# 检查所需工具（缺失时按下方前置依赖安装）
-python3 --version && command -v pip3
-# 若提示 command not found，使用 sudo dnf install -y <工具包> 补齐
-```
-
-## 镜像源前提（必需）
-
-> 本 Skill 在验证环境中官方源（PyPI `pypi.org` / npm `registry.npmjs.org`）不可达，
-> 安装流程依赖国内镜像源。**执行下方安装方式前必须先完成镜像源配置**（下方安装方式命令块已包含，也可直接执行本节命令）：
-
-```bash
-# 配置 PyPI 镜像源（官方 pypi.org 不可达时的必需前提）
-export UV_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
+python3 --version
 ```
 
 ## 安装方式（已验证）
-### uv 安装
-
 ```bash
-# 配置 PyPI 镜像源（官方 pypi.org 不可达时的必需前提）
-export UV_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
-
-# 前置依赖（如已安装可跳过）
-sudo dnf install -y python3-devel gcc
-
-# 使用 uv 安装
-uv pip install --system onnx
+pip install onnx==1.23.2
 ```
+> 验证时使用隔离前缀命令，避免污染系统：
+> ```bash
+> uv venv "$COMPAT_STAGE/venv"
+> uv pip install --python "$COMPAT_STAGE/venv/bin/python" onnx
+> ```
 
-## 兼容性修复记录（openEuler 专用）
-
-以下是在 openEuler 上验证安装时实际遇到的失败及修复方法。Agent 执行上述安装方式时，若遇到相同报错，直接按对应修复命令处理，无需重新试错。
-
-无（本次验证未触发修复）
+## 兼容性修复记录
+无（官方 wheel 首次安装即成功）
 
 ## 验证安装
-
 ```bash
-python3 -c "import onnx; print(onnx.__version__)"
+cd /tmp && python -c "import onnx; print(onnx.__version__)"
 ```
 
-> 本 Skill 由 compat-verify 自动生成（2026-11-04 17:04:17），基于 openEuler 实测结果固化，供后续 Agent 安装时复用。
+## 卸载方式
+```bash
+pip uninstall -y onnx
+# 隔离验证产物由 rm -rf "$COMPAT_STAGE" 清理
+```
+
+## 来源
+- 仓库：https://github.com/onnx/onnx（commit d3cdeec）
+- 验证环境：openEuler 24.03 (LTS) / x86_64，2026-11-16

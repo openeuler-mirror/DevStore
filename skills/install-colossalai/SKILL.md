@@ -1,59 +1,63 @@
 ---
-name: install-colossalai
-description: 在 openEuler 上安装 colossalai 的确定性流程（项目类型 python）。包含经过实测验证的安装方式、环境前置检查与针对 openEuler 的兼容性修复记录。当用户要求安装/部署 colossalai 时使用。
+name: "install-colossalai"
+description: "在 openEuler 24.03 (LTS-SP5) 上安装 ColossalAI（源码（git clone + pip editable，setuptools；CPU-only：预装 CPU torch 并 --no-deps 避免拉到 CUDA torch））。当用户要求安装/部署 ColossalAI 时使用。"
 ---
 
-## 适用环境
+# 安装 ColossalAI
 
-- **操作系统**：openEuler-24.03-LTS-SP5
-- **架构**：x86_64（镜像探测失败）
-- **Python**：3.11.13
-- **项目类型**：python
-- **项目语言**：Python
-- **仓库**：hpcaitech/ColossalAI（https://github.com/hpcaitech/ColossalAI）
+## 适用环境
+- 操作系统：openEuler 24.03 (LTS-SP5) / x86_64
+- 语言/运行时：Python 3.11.6 / uv 0.13.6 / torch 2.15.0+cpu / colossalai 0.5.0
+- 上游仓库：https://github.com/hpcaitech/ColossalAI（commit 297c8cf6d91c）
 
 ## 前置检查
-
 ```bash
-# 检查所需工具（缺失时按下方前置依赖安装）
-python3 --version && command -v pip3
-# 若提示 command not found，使用 sudo dnf install -y <工具包> 补齐
-```
-
-## 镜像源前提（必需）
-
-> 本 Skill 在验证环境中官方源（PyPI `pypi.org` / npm `registry.npmjs.org`）不可达，
-> 安装流程依赖国内镜像源。**执行下方安装方式前必须先完成镜像源配置**（下方安装方式命令块已包含，也可直接执行本节命令）：
-
-```bash
-# 配置 PyPI 镜像源（官方 pypi.org 不可达时的必需前提）
-export UV_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
+python3 --version
+uv --version
+git --version
+nproc
+# 缺失时用 dnf install -y <包> 补齐
 ```
 
 ## 安装方式（已验证）
-### uv 安装
-
 ```bash
-# 配置 PyPI 镜像源（官方 pypi.org 不可达时的必需前提）
-export UV_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/
-
-# 前置依赖（如已安装可跳过）
-sudo dnf install -y python3-devel gcc
-
-# 使用 uv 安装
-uv pip install --system colossalai
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+git clone https://github.com/hpcaitech/ColossalAI.git
+cd ColossalAI
+pip install setuptools wheel
+pip install --no-build-isolation --no-deps -e .
+pip install numpy packaging psutil tqdm einops safetensors rich click peft galore_torch
 ```
+> 验证时使用隔离前缀命令，避免污染系统：
+> ```bash
+> export COMPAT_STAGE=$(mktemp -d "$WORK/stage-colossalai-XXXX")
+uv venv "$COMPAT_STAGE/venv" -p 3.11
+uv pip install --python "$COMPAT_STAGE/venv/bin/python" torch --index-url https://download.pytorch.org/whl/cpu
+uv pip install --python "$COMPAT_STAGE/venv/bin/python" setuptools wheel
+git clone --depth 1 https://gh-proxy.com/https://github.com/hpcaitech/ColossalAI.git "$COMPAT_STAGE/src"
+uv pip install --python "$COMPAT_STAGE/venv/bin/python" --no-build-isolation --no-deps -e "$COMPAT_STAGE/src"
+uv pip install --python "$COMPAT_STAGE/venv/bin/python" numpy packaging psutil tqdm einops safetensors rich click peft galore_torch
+> ```
 
-## 兼容性修复记录（openEuler 专用）
-
-以下是在 openEuler 上验证安装时实际遇到的失败及修复方法。Agent 执行上述安装方式时，若遇到相同报错，直接按对应修复命令处理，无需重新试错。
-
-无（本次验证未触发修复）
+## 兼容性修复记录
+| 报错特征 | 修复命令 | 说明 |
+|----------|----------|------|
+| `ModuleNotFoundError: No module named 'setuptools'（build_meta.__legacy__ 失败）` | `uv pip install --python <venv>/bin/python setuptools wheel` | --no-build-isolation 复用当前环境，venv 内没有 setuptools 时无法执行 setup.py |
+| `Failed to install torch-2.13.0 ... libtorch_cuda.so: No space left on device` | `uv pip install --python <venv>/bin/python torch --index-url https://download.pytorch.org/whl/cpu && uv pip install --no-build-isolation --no-deps -e <src>` | requirements 限定 torch>=2.5,<2.14，镜像源的 2.13.0 是 CUDA wheel（含 nvidia-* 数 GB）；改用 CPU wheel + --no-deps 避免自动降级覆盖 |
+| `ModuleNotFoundError: No module named 'peft'（colossalai.interface.model）` | `uv pip install --python <venv>/bin/python peft` | colossalai.booster 依赖 peft；--no-deps 安装后需补齐可选运行时依赖 |
+| `ModuleNotFoundError: No module named 'galore_torch'（colossalai.nn.optimizer）` | `uv pip install --python <venv>/bin/python galore_torch` | colossalai.nn 顶层强制导入 galore_torch（GaLore 优化器） |
 
 ## 验证安装
-
 ```bash
-python3 -c "import colossalai; print(colossalai.__version__)"
+cd /tmp && "$COMPAT_STAGE/venv/bin/python" -c "import colossalai, torch; from colossalai.booster import Booster; from colossalai.booster.plugin import TorchDDPPlugin; print(colossalai.__version__, torch.__version__)"
 ```
 
-> 本 Skill 由 compat-verify 自动生成（2026-11-04 16:46:28），基于 openEuler 实测结果固化，供后续 Agent 安装时复用。
+## 卸载方式
+```bash
+pip uninstall -y colossalai
+rm -rf "$COMPAT_STAGE"
+```
+
+## 来源
+- 仓库：https://github.com/hpcaitech/ColossalAI（commit 297c8cf6d91c）
+- 验证环境：openEuler 24.03 (LTS-SP5)，2026-11-17

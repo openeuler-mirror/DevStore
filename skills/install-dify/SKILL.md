@@ -1,56 +1,53 @@
 ---
-name: install-dify
-description: 在 openEuler 上安装 dify 的确定性流程（项目类型 node）。包含经过实测验证的安装方式、环境前置检查与针对 openEuler 的兼容性修复记录。当用户要求安装/部署 dify 时使用。
+name: "install-dify"
+description: "在 openEuler 24.03 (LTS-SP5) 上安装 Dify（后端 API，langgenius/dify）（python-registry（uv.lock 导出 requirements + aliyun 镜像））。当用户要求安装/部署 Dify（后端 API，langgenius/dify） 时使用。"
 ---
 
-## 适用环境
+# 安装 Dify（后端 API，langgenius/dify）
 
-- **操作系统**：openEuler-24.03-LTS-SP5
-- **架构**：x86_64 / aarch64（源码/脚本安装）
-- **Python**：3.11.13
-- **项目类型**：node
-- **项目语言**：Python
-- **仓库**：langgenius/dify（https://github.com/langgenius/dify）
+## 适用环境
+- 操作系统：openEuler 24.03 (LTS-SP5) / x86_64
+- 语言/运行时：Python 3.13.18（uv 托管）/ uv 0.13.6
+- 上游仓库：https://github.com/langgenius/dify（commit ff576882）（commit ff576882）
 
 ## 前置检查
-
 ```bash
-# 检查所需工具（缺失时按下方前置依赖安装）
-node --version && npm --version
-# 若提示 command not found，使用 sudo dnf install -y <工具包> 补齐
-```
-
-## 镜像源前提（必需）
-
-> 本 Skill 在验证环境中官方源（PyPI `pypi.org` / npm `registry.npmjs.org`）不可达，
-> 安装流程依赖国内镜像源。**执行下方安装方式前必须先完成镜像源配置**（下方安装方式命令块已包含，也可直接执行本节命令）：
-
-```bash
-# 配置 npm 镜像源（官方 registry.npmjs.org 不可达时的必需前提）
-npm config set registry https://registry.npmmirror.com
+python3 --version   # 3.13 由 uv 托管
+curl -sI https://files.pythonhosted.org   # 本环境不可达，必须走镜像
+# 缺失时用 dnf install -y <包> 补齐
 ```
 
 ## 安装方式（已验证）
-### npm 全局安装
-
 ```bash
-# 配置 npm 镜像源（官方 registry.npmjs.org 不可达时的必需前提）
-npm config set registry https://registry.npmmirror.com
-
-# 全局安装（Node.js）
-npm install -g dify
+cd api && uv export --frozen --no-dev --format requirements-txt --no-hashes -o /tmp/dify-req.txt && PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple/ python3 -m pip install -r /tmp/dify-req.txt
 ```
+> 验证时使用隔离前缀命令，避免污染系统：
+> ```bash
+> export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.https://gh-proxy.com/https://github.com/.insteadOf GIT_CONFIG_VALUE_0=https://github.com/
+uv venv --python 3.13 $COMPAT_STAGE/venv
+cd api && uv export --frozen --no-dev --format requirements-txt --no-hashes -o $WORK/dify-req.txt
+# 删除 click==8.3.3 一行（与 huggingface-hub 1.33 冲突）
+cd api && uv pip install --python $COMPAT_STAGE/venv/bin/python -r $WORK/dify-req.txt
+> ```
 
-## 兼容性修复记录（openEuler 专用）
-
-以下是在 openEuler 上验证安装时实际遇到的失败及修复方法。Agent 执行上述安装方式时，若遇到相同报错，直接按对应修复命令处理，无需重新试错。
-
-无（本次验证未触发修复）
+## 兼容性修复记录
+| 报错特征 | 修复命令 | 说明 |
+|----------|----------|------|
+| `uv sync --frozen 下载 2000s 超时 / 卡在 files.pythonhosted.org` | `uv export --frozen --no-dev --format requirements-txt --no-hashes 后用 uv pip install -r 走 aliyun 镜像` | uv.lock 内 wheel/sdist 的 url 直连 files.pythonhosted.org，本环境不可达；导出为版本约束后由镜像提供 wheel |
+| `error: Distribution not found at: file:///root/dify-agent` | `cd api && uv pip install -r req.txt` | requirements 含 `-e ../dify-agent` 等相对可编辑路径，必须在 api/ 目录执行，否则按 cwd 解析到 /root |
+| `No solution found: huggingface-hub==1.33.0 depends on click>=8.4.2, you require click==8.3.3` | `从 requirements 中移除 `click==8.3.3` 钉死，让解析器选择 click>=8.4.2` | 上游 uv.lock 内部不一致（另一个接口依赖旧 click），放开单个钉死即可收敛 |
+| `git 依赖 graphon / flask-restx 克隆失败 (github.com 443)` | `export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url.https://gh-proxy.com/https://github.com/.insteadOf GIT_CONFIG_VALUE_0=https://github.com/` | uv 构建 git 依赖时调用 git 子进程，环境变量注入可被继承（临时 global 配置文件在 uv 下不生效） |
 
 ## 验证安装
-
 ```bash
-node -e "console.log(require('dify/package.json').version)" || command -v dify
+cd /tmp && $COMPAT_STAGE/venv/bin/python -c "import flask, sqlalchemy, pydantic, graphon, flask_restx, gunicorn, celery; import importlib.metadata as m; print('deps ok', len(list(m.distributions())))"   # 实测 464 个发行版
 ```
 
-> 本 Skill 由 compat-verify 自动生成（2026-11-04 15:52:37），基于 openEuler 实测结果固化，供后续 Agent 安装时复用。
+## 卸载方式
+```bash
+rm -rf "$COMPAT_STAGE"   # uv venv 无 pip；如需清理全局缓存：uv cache clean
+```
+
+## 来源
+- 仓库：https://github.com/langgenius/dify（commit ff576882）（commit ff576882）
+- 验证环境：openEuler 24.03 (LTS-SP5)，2026-11-17
