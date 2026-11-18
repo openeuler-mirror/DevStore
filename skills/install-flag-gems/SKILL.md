@@ -24,7 +24,7 @@ pip install flag-gems triton
 ```
 > 验证时使用隔离前缀命令，避免污染系统：
 > ```bash
-> uv venv "$COMPAT_STAGE" -p 3.11
+> COMPAT_STAGE=$(mktemp -d "$WORK/stage-flaggems-XXXX") && uv venv "$COMPAT_STAGE" -p 3.11
 cd /tmp && VIRTUAL_ENV="$COMPAT_STAGE" uv pip install --no-cache --find-links https://mirrors.aliyun.com/pytorch-wheels/cpu/ torch
 cd /tmp && VIRTUAL_ENV="$COMPAT_STAGE" uv pip install --no-cache flag-gems
 cd /tmp && VIRTUAL_ENV="$COMPAT_STAGE" uv pip install --no-cache triton

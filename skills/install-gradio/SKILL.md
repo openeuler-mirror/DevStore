@@ -14,7 +14,6 @@ description: "在 openEuler 24.03 上安装 gradio（python/pip 注册表安装�
 ```bash
 python3 --version && uv --version
 # 缺失时安装：dnf install -y python3 python3-pip，或 pip install uv
-# 系统已预装 gradio 6.31.0，可直接使用
 ```
 
 ## 安装方式（已验证）
@@ -40,7 +39,6 @@ cd /tmp && python3 -c "import gradio; print(gradio.__version__)"
 ## 卸载方式
 ```bash
 uv pip uninstall --system gradio
-# 注意：本机为系统预装包，验证流程未卸载；仅在生产环境按需执行
 ```
 
 ## 来源

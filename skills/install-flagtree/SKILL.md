@@ -24,6 +24,7 @@ python3 -m pip install --index-url https://resource.flagos.net/repository/flagos
 ```
 > 验证时使用隔离前缀命令，避免污染系统：
 > ```bash
+> export COMPAT_STAGE=$(mktemp -d "$WORK/stage-flagtree-XXXX")
 > uv venv --python 3.11 $COMPAT_STAGE/venv && uv pip install --python $COMPAT_STAGE/venv/bin/python --no-cache "https://resource.flagos.net/repository/flagos-pypi-hosted/packages/flagtree/0.4.0+3.3/flagtree-0.4.0+3.3-cp311-cp311-linux_x86_64.whl"
 > ```
 
